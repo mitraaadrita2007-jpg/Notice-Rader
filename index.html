@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notice Radar – core flow demo</title>
+<meta name="claude:search" content="Notice Radar is a campus announcement demo. Faculty send messages in simulated WhatsApp and Microsoft Teams chats, a rule-based extractor creates entries in Pending Approvals, and approved items become calendar events and notifications. A later message is matched to the original as an update, with changed fields highlighted. Similar to a college notice board with approval workflow.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+ --bg:#f7f8fa;--side:#fbfbfc;--panel:#fff;--sub:#fafbfc;--ink:#0f172a;--ink-2:#334155;--mute:#64748b;--faint:#94a3b8;
+ --line:#e8eaef;--line-2:#d9dde4;--hover:#f1f3f6;
+ --acc:#4f46e5;--acc-h:#4338ca;--acc-bg:#eef0fe;--acc-ink:#3730a3;--acc-line:#c7cbfa;
+ --ok:#047857;--ok-bg:#e7f6ef;--warn:#b45309;--warn-bg:#fef4e4;--bad:#dc2626;--bad-bg:#fdeeee;
+ --sh-sm:0 1px 2px rgba(15,23,42,.05);--sh:0 1px 2px rgba(15,23,42,.04),0 6px 20px -12px rgba(15,23,42,.14);--sh-lg:0 16px 40px -12px rgba(15,23,42,.28),0 2px 6px rgba(15,23,42,.06);
+ --f:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ color-scheme:light;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f);font-feature-settings:"cv02","cv03","cv04","cv11";-webkit-font-smoothing:antialiased}
+[style*="Georgia"]{font-family:var(--f)!important}
+.ic{flex:none;display:block}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+a{color:var(--acc);text-decoration:none;font-weight:500}a:hover{color:var(--acc-h);text-decoration:underline}
+input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px;vertical-align:-2px;margin:0 6px 0 0}
+
+/* ---------- Shell ---------- */
+.app{display:grid;grid-template-columns:276px minmax(0,1fr);min-height:100vh}
+.sb{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:var(--side);border-right:1px solid var(--line);padding:16px 12px 12px;overflow-y:auto;z-index:50;padding-top:max(16px,env(safe-area-inset-top,0px))}
+.logo{display:flex;align-items:center;gap:11px;padding:2px 8px 18px}
+.logo-mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(180deg,#5b53ee,#4338ca);color:#fff;display:grid;place-items:center;box-shadow:0 1px 2px rgba(67,56,202,.35),inset 0 1px 0 rgba(255,255,255,.18);flex:none}
+.logo b{display:block;font-size:15px;font-weight:700;letter-spacing:-.015em;line-height:1.2}
+.logo small{display:block;font-size:11.5px;color:var(--mute);line-height:1.35}
+.nav-l{font-size:11px;font-weight:600;color:var(--faint);padding:0 10px 6px;letter-spacing:.01em}
+.nav-l:not(:first-child){margin-top:18px}
+.ni{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;border-radius:8px;border:0;background:none;color:var(--ink-2);font:500 13.5px var(--f);text-align:left;cursor:pointer;transition:background .12s,color .12s}
+.ni+.ni{margin-top:1px}
+.ni span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ni:hover{background:var(--hover);color:var(--ink)}
+.ni>.ic{color:var(--mute)}
+.ni[aria-current=page]{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:var(--sh-sm),0 0 0 1px var(--line)}
+.ni[aria-current=page]>.ic{color:var(--acc)}
+.ni .cnt{margin-left:auto;min-width:20px;height:18px;padding:0 6px;border-radius:99px;background:var(--acc-bg);color:var(--acc-ink);font-size:11px;font-weight:600;display:grid;place-items:center;flex:none}
+.sb-foot{margin-top:auto;padding-top:14px}
+.sb-foot .ni{margin-bottom:8px}
+.user{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--sh-sm)}
+.user .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:14px;background:linear-gradient(135deg,#6366f1,#4338ca);flex:none}
+.user .uw{min-width:0;flex:1;display:flex;flex-direction:column}
+.user .ul{font-size:11px;font-weight:600;color:var(--mute)}
+.user select{border:0;background:none;box-shadow:none;padding:0;height:auto;font-weight:600;font-size:13px;color:var(--ink);width:100%;cursor:pointer;text-overflow:ellipsis}
+.user select:focus{box-shadow:none}
+.main{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:30;height:58px;display:flex;align-items:center;gap:12px;padding:0 32px;background:rgba(247,248,250,.86);-webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+.crumb{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute);white-space:nowrap;min-width:0}
+.crumb b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.crumb .ic{color:var(--faint)}
+.ibtn{width:32px;height:32px;border-radius:8px;border:1px solid var(--line-2);background:var(--panel);display:grid;place-items:center;color:var(--ink-2);box-shadow:var(--sh-sm);flex:none;cursor:pointer}
+.ibtn.burger{display:none}
+.scrim{display:none}
+.page{width:100%;max-width:1200px;margin:0 auto;padding:24px 32px 64px}
+.sim{display:flex;gap:10px;align-items:flex-start;background:var(--warn-bg);color:var(--warn);border:1px solid #f6dfb5;border-radius:10px;padding:10px 14px;font-size:12.5px;font-weight:500;margin-bottom:22px}
+.sim .ic{margin-top:1px}
+.pt{font-size:23px;font-weight:650;letter-spacing:-.022em;line-height:1.25;margin:0 0 20px}
+main{min-width:0}
+
+/* ---------- Components used by the views ---------- */
+.btn{font:500 13.5px var(--f);display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 13px;border-radius:8px;border:1px solid var(--line-2);background:var(--panel);color:var(--ink);white-space:nowrap;box-shadow:var(--sh-sm);cursor:pointer;transition:background .12s,border-color .12s}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 1px 2px rgba(67,56,202,.3),inset 0 1px 0 rgba(255,255,255,.14)}
+.btn.pri:hover{background:var(--acc-h);border-color:var(--acc-h)}
+.btn.bad{color:var(--bad)}.btn.bad:hover{background:var(--bad-bg);border-color:#f5c2c2}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.chip{height:28px;padding:0 11px;border-radius:99px;font-size:12.5px;box-shadow:none}
+.btn.chip.pri{box-shadow:none}
+select,input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line-2);border-radius:8px;height:34px;padding:0 10px;max-width:100%;box-shadow:var(--sh-sm);transition:border-color .12s,box-shadow .12s}
+select:focus,input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(79,70,229,.16)}
+::placeholder{color:var(--faint)}
+input[type=checkbox]{height:15px;box-shadow:none;padding:0}
+input[type=file]{display:block;width:100%;height:auto;padding:18px;border:1.5px dashed var(--line-2);border-radius:10px;background:var(--sub);box-shadow:none;color:var(--mute);font-size:13px;cursor:pointer}
+input[type=file]:hover{border-color:var(--acc-line);background:var(--acc-bg)}
+input[type=file]::file-selector-button{font:600 13px var(--f);height:32px;padding:0 13px;margin-right:12px;border-radius:8px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+.row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.row+.row{margin-top:0}
+.side{width:236px;flex:none}
+.grow{flex:1;min-width:260px}
+.btn.ch{display:flex;justify-content:flex-start;width:100%;text-align:left;margin-bottom:4px;border-color:transparent;background:none;box-shadow:none;color:var(--ink-2);white-space:normal;height:auto;min-height:34px;padding:7px 10px;line-height:1.35}
+.btn.ch:hover{background:var(--hover);color:var(--ink)}
+.btn.ch.on{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:var(--sh-sm),0 0 0 1px var(--line)}
+.side>div:first-child .btn{height:30px;padding:0 10px;font-size:12.5px}
+.chat{border:1px solid var(--line);border-radius:12px;background:var(--panel);display:flex;flex-direction:column;height:460px;box-shadow:var(--sh);overflow:hidden}
+.msgs{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px;background:var(--sub)}
+.m{max-width:78%;padding:9px 12px;border-radius:4px 12px 12px 12px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh-sm);font-size:13.5px}
+.m.me{align-self:flex-end;background:#e7f7ec;border-color:#cdebd6;border-radius:12px 4px 12px 12px}
+.tmv .m.me{background:var(--acc-bg);border-color:var(--acc-line)}
+.m i{display:block;font-size:12px;font-weight:600;color:var(--ink-2);font-style:normal;margin-bottom:2px}
+.msgs .card{box-shadow:var(--sh-sm)}
+.comp{border-top:1px solid var(--line);padding:12px;display:flex;gap:8px;flex-wrap:wrap;background:var(--panel)}
+.comp input{flex:1;min-width:180px}
+.chips{padding:10px 12px 0;display:flex;gap:6px;flex-wrap:wrap;background:var(--panel);border-top:1px solid var(--line)}
+.chips+.comp{border-top:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:var(--sh);min-width:0}
+.card h3{margin:0 0 6px;font-size:15px;font-weight:600;letter-spacing:-.01em}
+main>h3,.grow:not(.card)>h3,h3[style*="Georgia"]{font-size:14px;font-weight:600;color:var(--ink-2);margin:22px 0 10px}
+.card h3[style*="Georgia"]{margin:0 0 6px}
+.meta{color:var(--mute);font-size:12.5px}
+.card p{margin:10px 0}
+.card ul{padding-left:18px}.card li{margin:3px 0}
+.card label{cursor:pointer}
+.card>div>label,.card>label{display:inline-flex;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.grid label{display:block;font-size:12.5px;font-weight:500;color:var(--ink-2);margin-bottom:6px}
+.grid input,.grid select{width:100%}
+mark{background:#fef08a;color:var(--ink);padding:0 2px;border-radius:3px}
+.src{background:var(--sub);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;padding:10px 12px;margin:12px 0;font-size:13.5px;color:var(--ink-2)}
+.src b{color:var(--ink);font-weight:600}
+.diff{border:1px solid #f6dfb5;border-radius:9px;padding:10px 12px;margin:12px 0;background:var(--warn-bg);font-size:13px}
+.diff s{color:var(--mute)}.diff b{color:var(--warn);font-weight:600}
+.tag{display:inline-flex;align-items:center;height:22px;font-size:12px;font-weight:500;border-radius:6px;padding:0 8px;background:var(--acc-bg);color:var(--acc-ink);white-space:nowrap}
+.tag.w{background:var(--warn-bg);color:var(--warn)}
+details{margin-top:8px}summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--ink-2)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.cal .h{font-size:11.5px;font-weight:600;color:var(--mute);text-align:center;padding-bottom:2px}
+.d{min-height:86px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:6px 7px;font:500 12.5px var(--f);cursor:pointer;text-align:left;color:var(--ink-2);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;box-shadow:var(--sh-sm);transition:border-color .12s}
+.d:hover{border-color:var(--line-2)}
+.d.sel{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-bg)}
+.d.td{font-weight:700;color:var(--acc);background:linear-gradient(180deg,var(--acc-bg),var(--panel) 60%)}
+.d .e{display:block;background:var(--acc-bg);color:var(--acc-ink);border-left:2px solid var(--acc);border-radius:4px;margin-top:4px;padding:2px 5px;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.unread{border-left:3px solid var(--acc);background:linear-gradient(90deg,rgba(79,70,229,.05),var(--panel) 50%)}
+.empty{color:var(--mute);padding:32px 20px;text-align:center;font-size:13.5px;background:var(--panel);border:1.5px dashed var(--line-2);border-radius:12px}
+.card .empty,.msgs .empty{border:0;background:none;padding:24px}
+.toast{position:fixed;right:24px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:100;max-width:360px;padding:12px 16px;border-radius:12px;background:#111827;color:#f8fafc;box-shadow:var(--sh-lg);font-size:13px;font-weight:500}
+.toast[hidden]{display:none}
+
+/* ---------- Responsive ---------- */
+@media(max-width:900px){
+ .app{grid-template-columns:minmax(0,1fr)}
+ .sb{position:fixed;left:0;top:0;bottom:0;width:286px;transform:translateX(-102%);transition:transform .22s ease;box-shadow:var(--sh-lg)}
+ .navopen .sb{transform:none}
+ .navopen .scrim{display:block;position:fixed;inset:0;background:rgba(15,23,42,.32);z-index:45}
+ .ibtn.burger{display:grid}
+ .topbar{padding:0 16px;padding-top:env(safe-area-inset-top,0px);height:calc(58px + env(safe-area-inset-top,0px))}
+ .page{padding:18px 16px 56px}
+}
+@media(max-width:600px){
+ .side{width:100%}
+ .pt{font-size:21px}
+ .card{padding:14px}
+ .d{min-height:54px;padding:4px;font-size:12px}
+ .d .e{font-size:0;height:5px;padding:0;margin-top:3px;border-left:0}
+ .cal{gap:3px}
+ .m{max-width:90%}
+ select,input:not([type=checkbox]){font-size:16px}
+ .user select{font-size:13px}
+ .toast{left:16px;right:16px;max-width:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sb" aria-label="Main navigation">
+<div class="logo"><span class="logo-mark"><svg class="ic" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg></span><span><b>Notice Radar</b><small>Don’t just receive notices. Know what matters.</small></span></div>
+<nav id="nav"></nav>
+<div class="sb-foot"><button class="ni" onclick="S=seed();save();R()"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>Reset demo</span></button><label class="user"><span class="av" id="stuav" aria-hidden="true">A</span><span class="uw"><span class="ul">Viewing as student</span><select id="stu" onchange="S.stu=this.value;R()"><option value="a">Aarav – CSE, Second Year</option><option value="m">Meera – ECE, Third Year</option></select></span></label></div>
+</aside>
+<div class="scrim" onclick="document.body.classList.remove('navopen')"></div>
+<div class="main"><header class="topbar"><button class="ibtn burger" aria-label="Open navigation" onclick="document.body.classList.add('navopen')"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button><div class="crumb" id="crumb"></div></header>
+<div class="page"><div class="sim"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>Simulated demo: chats are local, extraction is a rule-based parser (not a live AI model), and no real WhatsApp, Teams or Google Calendar connection exists.</span></div><main id="app"></main></div></div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+const MO=['january','february','march','april','may','june','july','august','september','october','november','december'];
+const SUBJ=['DBMS','Operating Systems','Machine Learning','Python','Cultural Fest','Hackathon'];
+const TYPES=[['project review','Project Review'],['assignment','Assignment'],['workshop','Workshop'],['quiz','Quiz'],['class test','Class Test'],['lab exam','Lab Exam']];
+const AUD={ALL:'All students','CSE-2':'CSE · Second Year','CSE-ANY':'CSE · all years','ECE-3':'ECE · Third Year','ECE-ANY':'ECE · all years',UNKNOWN:'Unknown – needs confirmation'};
+const STU={a:{n:'Aarav',d:'CSE',y:2},m:{n:'Meera',d:'ECE',y:3}};
+const CH={wa:[{id:'w1',name:'CSE 2nd Year – Sec A',aud:'CSE-2'},{id:'w2',name:'ECE 3rd Year',aud:'ECE-3'}],tm:[{id:'t1',name:'DBMS Course · General',aud:'CSE-2'}],gm:[{id:'g1',name:'Prof. Mehta – DBMS'},{id:'g2',name:'Department Office'}],cl:[{id:'c1',name:'DBMS – Sec A',aud:'CSE-2'}]};
+const seed=()=>({tab:'inbox',plat:'wa',ch:'w1',stu:'a',pend:[],appr:[],ev:[],not:[],n:1,
+ cur:{y:new Date().getFullYear(),m:new Date().getMonth()},sel:null,del:null,
+ msgs:{w1:[{f:'Rohan (student)',t:'Sir, will notes be shared today?',me:0},{f:'Prof. Mehta',t:'Yes, tonight on the portal.',me:1}],w2:[{f:'Prof. Rao',t:'Signals class is in the usual lab tomorrow.',me:0}],t1:[{f:'Prof. Mehta',t:'Welcome to the DBMS course channel.',me:1}],g1:[{f:'Prof. Mehta',t:'Lecture notes for unit 3 are on the portal.',me:1}],g2:[{f:'Department Office',t:'The library will close early on Friday.',me:0}],c1:[{f:'Prof. Mehta',t:'Welcome to DBMS Section A. Class materials will be posted here.',me:1}]}});
+let S=seed();try{const j=localStorage.getItem('nr-demo');if(j)S=JSON.parse(j)}catch(e){}
+(S.pend||[]).forEach(p=>{if(p.x&&p.x.aud==='UNKNOWN'){p.x.aud='ALL';p.x.audFrom='default'}});
+const save=()=>{try{localStorage.setItem('nr-demo',JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso=(d,m,y)=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+const t24=(h,m,ap)=>{h=+h%12;if(/p/i.test(ap))h+=12;return String(h).padStart(2,'0')+':'+(m||'00')};
+const fT=t=>{if(!t)return'time unknown';let[h,m]=t.split(':');h=+h;return((h%12)||12)+':'+m+' '+(h>=12?'PM':'AM')};
+const fD=d=>d?new Date(d+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'date unknown';
+const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,3200)};
+
+/* Date and time reading for typed messages: 18 December, 20th Dec, Dec 20, 20/12/2026, 22-12-2026, today, tomorrow, Monday, next Friday; 5 pm, 5:30pm, 10.30 a.m., 14:00, 2 to 4 pm, noon */
+const MS='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+function findDates(text){
+ const out=[],used=[],now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ const free=(i,l)=>!used.some(u=>i<u[1]&&i+l>u[0]);
+ const put=(m,dt)=>{used.push([m.index,m.index+m[0].length]);out.push({i:m.index,s:m[0].trim().replace(/\.$/,''),iso:iso(dt.getDate(),dt.getMonth(),dt.getFullYear())})};
+ const add=(m,d,mo,y)=>{if(!free(m.index,m[0].length))return;d=+d;if(!(mo>=0&&mo<=11&&d>=1&&d<=31))return;
+  let yr=y?(String(y).length===2?2000+(+y):+y):t0.getFullYear();if(!y&&new Date(yr,mo,d)<new Date(t0.getTime()-60*864e5))yr++;
+  const dt=new Date(yr,mo,d);if(dt.getMonth()!==mo)return;put(m,dt)};
+ const mi=s=>MO.findIndex(x=>x.startsWith(s.toLowerCase().slice(0,3)));
+ for(const m of text.matchAll(new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?('+MS+')\\b\\.?(?:,?\\s*(\\d{4})\\b)?','gi')))add(m,m[1],mi(m[2]),m[3]);
+ for(const m of text.matchAll(new RegExp('\\b('+MS+')\\b\\.?\\s*(\\d{1,2})(?:st|nd|rd|th)?\\b(?!\\s*(?:[ap]\\.?\\s?m\\b|[:.]\\d))(?:,?\\s*(\\d{4})\\b)?','gi')))add(m,m[2],mi(m[1]),m[3]);
+ for(const m of text.matchAll(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})\b/g))add(m,m[1],+m[2]-1,m[3]);
+ for(const m of text.matchAll(/\b(\d{1,2})\/(\d{1,2})\b(?![\/\-.]\d)/g))add(m,m[1],+m[2]-1,'');
+ for(const m of text.matchAll(/\b(day after tomorrow|tomorrow|today|tonight)\b/gi)){if(!free(m.index,m[0].length))continue;const k=m[1].toLowerCase(),dt=new Date(t0);dt.setDate(dt.getDate()+(k.startsWith('day after')?2:k==='tomorrow'?1:0));put(m,dt)}
+ const W=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+ for(const m of text.matchAll(/\b(?:(next|this|coming)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/gi)){if(!free(m.index,m[0].length))continue;let n=(W.indexOf(m[2].toLowerCase())-t0.getDay()+7)%7||7;if(/next/i.test(m[1]||'')&&n<7)n+=7;const dt=new Date(t0);dt.setDate(dt.getDate()+n);put(m,dt)}
+ return out.sort((a,b)=>a.i-b.i)}
+function findTimes(text){
+ const out=[],used=[],free=(i,l)=>!used.some(u=>i<u[1]&&i+l>u[0]),take=m=>used.push([m.index,m.index+m[0].length]);
+ const hm=(h,mi,ap)=>{h=+h;mi=mi||'00';if(+mi>59)return null;if(ap){if(h<1||h>12)return null;return t24(h,mi,ap)}return h>23?null:String(h).padStart(2,'0')+':'+mi};
+ for(const m of text.matchAll(/\b(\d{1,2})(?:[:.](\d{2}))?\s*(?:-|–|to|till|until)\s*(\d{1,2})(?:[:.](\d{2}))?\s*([ap])(?:m\b|\.\s?m\b\.?)/gi)){const ap=m[5]+'m',e=hm(m[3],m[4],ap);let st=hm(m[1],m[2],ap);if(st&&e&&st>e)st=hm(m[1],m[2],/p/i.test(ap)?'am':'pm');if(st&&e){take(m);out.push({i:m.index,s:m[0].trim(),v:st,end:e})}}
+ for(const m of text.matchAll(/\b(\d{1,2})(?:[:.](\d{2}))?\s*([ap])(?:m\b|\.\s?m\b\.?)/gi)){if(!free(m.index,m[0].length))continue;const v=hm(m[1],m[2],m[3]+'m');if(v){take(m);out.push({i:m.index,s:m[0].trim(),v})}}
+ for(const m of text.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b(?:\s*hrs?\b)?/gi)){if(!free(m.index,m[0].length))continue;take(m);out.push({i:m.index,s:m[0].trim(),v:hm(m[1],m[2])})}
+ for(const m of text.matchAll(/\b(noon|midnight)\b/gi)){if(!free(m.index,m[0].length))continue;take(m);out.push({i:m.index,s:m[0],v:/noon/i.test(m[1])?'12:00':'23:59'})}
+ return out.sort((a,b)=>a.i-b.i)}
+/* Builds a short title from the message itself: takes the sentence with the date, removes greetings, labels, dates, times, venue and audience, and keeps the event name */
+function titleFrom(text){
+ const sents=text.replace(/https?:\/\/\S+/g,' ').split(/(?<!\b(?:Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|No|Sec|Rm|Asst|Assoc|Dept)\.)(?<=[.!?])\s+|\n+/).map(x=>x.trim()).filter(Boolean);
+ let t=sents.find(x=>findDates(x).length)||sents[0]||'';
+ t=t.replace(/^\s*(?:(?:dear|hi|hello|hey|good (?:morning|afternoon|evening))\b[^,:!]*[,:!]\s*)/i,'');
+ t=t.replace(/^\s*(?:update|reminder|notice|important|urgent|attention|announcement|fyi|note|correction|circular|info)\s*[:\-–]\s*/i,'');
+ const lab=t.match(/^([^:]{1,40}):\s*(.+)$/);if(lab&&lab[1].trim().split(/\s+/).length<=5)t=lab[2];
+ t=t.replace(/^\s*(?:(?:please|kindly)\s+(?:note|be informed)\s+(?:that\s+)?|this is to inform (?:you|all(?: students)?|everyone)?\s*(?:that\s+)?|we are (?:happy|pleased|glad) to (?:announce|inform)(?: you)? that\s+|(?:the\s+)?students are (?:informed|requested) that\s+)/i,'');
+ const cut=[...findDates(t),...findTimes(t)].sort((a,b)=>b.i-a.i);
+ for(const c of cut){const j=t.indexOf(c.s,c.i);if(j>=0)t=t.slice(0,j)+' '+t.slice(j+c.s.length)}
+ t=t.replace(/\b(?:in|at)\s+(?:the\s+)?(?:room|lab|seminar hall|hall|auditorium|block)\b(?:\s+[A-Za-z]?\d+[A-Za-z]?)?/gi,' ')
+  .replace(/\bfor\s+(?:all\s+)?(?:the\s+)?(?:[\w-]+\s+){0,4}?(?:students|batch|section)\b/gi,' ')
+  .replace(/\b(?:all\s+)?students\b/gi,' ')
+  .replace(/\s*,.*$/,'').replace(/["“”'‘’()\[\]]/g,' ').replace(/\s+/g,' ').trim();
+ const END=/\s+(?:on|at|in|from|to|by|till|until|before|after|is|are|was|were|will|be|been|has|have|had|the|of|for|and|with|scheduled|held|conducted|due|starting|between|around|sharp|today|tonight|this|next|coming|-|–)$/i;
+ let prev;do{prev=t;t=t.replace(END,'').replace(/[\s.:;,!?\-–]+$/,'')}while(t!==prev);
+ const vm=t.match(/^(.+?)\s+(?:is|are|was|were|will|shall|has|have|had|closes|close|opens|open|starts|start|begins|begin|ends|end|due|last date|scheduled|postponed|rescheduled|extended|moved|shifted|cancelled|canceled)\b/i);
+ if(vm&&vm[1].split(/\s+/).length>=2)t=vm[1];
+ t=t.replace(/^(?:the|a|an|our|your|all)\s+/i,'').replace(/\b(?:your|their|our)\s+/gi,'').replace(/^(?:there\s+(?:is|will be)\s+(?:an?\s+)?)/i,'');
+ do{prev=t;t=t.replace(END,'').replace(/[\s.:;,!?\-–]+$/,'')}while(t!==prev);
+ const w=t.split(/\s+/).filter(Boolean).slice(0,8);
+ if(!w.length||!/[a-z]/i.test(w.join('')))return '';
+ const SMALL=/^(?:of|and|for|the|in|on|at|to|a|an|or|with|by)$/i;
+ return w.map((x,i)=>/[A-Z].*[A-Z]|\d/.test(x)?x:i&&SMALL.test(x)?x.toLowerCase():x[0].toUpperCase()+x.slice(1).toLowerCase()).join(' ');
+}
+function extract(text){
+ const ev=[];const up=/extended|rescheduled|postponed|moved|shifted/i.test(text);
+ const ds=findDates(text);
+ const dm=ds.length?(up?ds[ds.length-1]:ds[0]):null;
+ const date=dm?dm.iso:'';if(dm)ev.push(dm.s);
+ const tt=findTimes(text);
+ const start=tt[0]?tt[0].v:'',end=tt[0]&&tt[0].end?tt[0].end:tt[1]?tt[1].v:'';
+ tt.slice(0,2).forEach(t=>ev.push(t.s));
+ const lk=text.match(/https?:\/\/\S+/),vm=text.match(/\b(?:in|at)\s+((?:room|lab|seminar hall|hall|auditorium)\b(?:\s+[A-Za-z]?\d+[A-Za-z]?)?)/i);
+ const venue=lk?lk[0]:vm?vm[1].trim():'';if(venue)ev.push(venue);
+ const subject=SUBJ.find(s=>new RegExp(s,'i').test(text))||'';
+ const ty=TYPES.find(t=>text.toLowerCase().includes(t[0]));const type=ty?ty[1]:'';
+ const deadline=/deadline|submission|submit|\bdue\b|last date/i.test(text);
+ const dep=text.match(/\b(CSE|ECE)\b/i),yr=text.match(/\b(second|2nd|third|3rd)[- ]year/i),all=/all students/i.test(text);
+ let aud='UNKNOWN';
+ if(all){aud='ALL';ev.push(text.match(/all students/i)[0])}
+ else if(dep){const d=dep[0].toUpperCase(),y=yr&&/second|2nd/i.test(yr[1])?2:yr?3:0;
+  aud=(d==='CSE'&&y===2)?'CSE-2':(d==='ECE'&&y===3)?'ECE-3':d+'-ANY';ev.push(dep[0]);if(yr)ev.push(yr[0])}
+ if(!date&&!type&&!subject)return null;
+ const title=subject&&type?subject+' '+type+(type==='Assignment'&&deadline?' Submission Deadline':''):(titleFrom(text)||type||subject||'Untitled announcement');
+ const action=deadline?'Submit before the deadline':/register/i.test(text)?'Register':/attend|review|workshop|class/i.test(text)?'Attend':'';
+ const conf=Math.round([date,start,venue,subject,type,aud!=='UNKNOWN'].filter(Boolean).length/6*100);
+ return{title,subject,type,kind:deadline?'Deadline':'Event',date,start,end,venue,aud,action,cancelled:/cancel/i.test(text),conf,ev};
+}
+const FLD=['date','start','end','venue','aud','cancelled'];
+const lab={title:'Title',date:'Date',start:'Start time',end:'End time',venue:'Venue',aud:'Audience',cancelled:'Cancelled'};
+const show=(f,v)=>f==='date'?fD(v):f==='start'||f==='end'?fT(v):f==='aud'?AUD[v]:f==='cancelled'?(v?'Yes':'No'):(v||'unknown');
+function diffs(o,n){return FLD.filter(f=>(o[f]||'')!==(n[f]||'')).map(f=>({f,from:o[f],to:n[f]}))}
+function note(d){const x=d.find(k=>k.f==='date');if(x&&x.from&&x.to){const n=Math.round((new Date(x.to)-new Date(x.from))/864e5);return n>0?'Moved later by '+n+' days':'Moved earlier by '+(-n)+' days'}
+ return d.some(k=>k.f==='cancelled'&&k.to)?'Cancelled':d.length+' field(s) changed'}
+
+function ingest(text,src,ch){
+ const x=extract(text);if(!x){toast('No date, subject or type found – not sent for approval');return}
+ let best=null,bs=0;
+ for(const a of S.appr){const s=(a.subject&&a.subject===x.subject?2:0)+(a.type&&a.type===x.type?2:0)+(a.aud===x.aud?1:0);if(s>bs){bs=s;best=a}}
+ let link=null,flag='';
+ if(best&&bs>=4){link=best.id;for(const f of FLD)if((!x[f]&&f!=='cancelled')||(f==='aud'&&x[f]==='UNKNOWN'))x[f]=best[f];
+  if(!diffs(best,x).length){toast('Duplicate of '+best.id+' ignored – no new information');return}}
+ else if(best&&bs>=2){flag='Possibly an update to “'+best.title+'” – faculty must decide'}
+ const chd=Object.values(CH).flat().find(c=>c.id===ch);if(!link&&x.aud==='UNKNOWN'&&chd&&chd.aud){x.aud=chd.aud;x.audFrom='group'}
+ if(x.aud==='UNKNOWN'){x.aud='ALL';x.audFrom='default'}
+ if(S.pend.some(p=>p.text===text)){toast('This message is already waiting in Pending Approvals');return}
+ S.pend.push({id:'P'+(S.n++),src,ch,text,x,link,flag});
+ toast('Sent to Pending Approvals'+(link?' as an update':''));
+}
+function send(){const i=document.getElementById('cin');const t=i.value.trim();if(!t)return;
+ (S.msgs[S.ch]=S.msgs[S.ch]||[]).push({f:'Prof. Mehta',t,me:1});i.value='';ingest(t,PN[S.plat],S.ch);save();R()}
+function fill(t){document.getElementById('cin').value=t}
+function setf(id,f,v){const p=S.pend.find(p=>p.id===id);p.x[f]=v;save();R()}
+function approve(id){
+ const p=S.pend.find(p=>p.id===id),x=p.x;if(x.aud==='UNKNOWN')return;
+ const when=new Date().toISOString();let a=p.link&&S.appr.find(a=>a.id===p.link),kind='new',ch=[];
+ if(a){ch=diffs(a,x);a.hist.push({at:when,snap:Object.fromEntries(FLD.map(f=>[f,a[f]])),src:p.src});Object.assign(a,Object.fromEntries(FLD.map(f=>[f,x[f]])));a.srcs.push(p.src);kind='update'}
+ else{a={id:'ANN-'+(S.n++),title:x.title,subject:x.subject,type:x.type,kind:x.kind,action:x.action,srcs:[p.src],hist:[],text:p.text,...Object.fromEntries(FLD.map(f=>[f,x[f]]))};S.appr.push(a)}
+ let e=S.ev.find(e=>e.annId===a.id);
+ if(a.date){const o={annId:a.id,title:a.title,date:a.date,start:a.start,end:a.end,venue:a.venue,aud:a.aud,src:p.src,desc:(a.action||'')+(a.cancelled?' – CANCELLED':'')};
+  if(e)Object.assign(e,o);else S.ev.push({id:'EV-'+(S.n++),...o});
+  const [y,m]=a.date.split('-');S.cur={y:+y,m:+m-1};S.sel=a.date}
+ S.not.push({id:'N'+(S.n++),annId:a.id,kind,title:a.title,date:a.date,start:a.start,src:p.src,aud:a.aud,action:a.action,pri:(kind==='update'||a.kind==='Deadline'||a.cancelled)?'High':'Normal',
+  msg:kind==='update'?note(ch)+': '+ch.map(c=>lab[c.f]+' '+show(c.f,c.from)+' → '+show(c.f,c.to)).join('; '):'New announcement approved',read:{},ts:Date.now()});
+ syncTasks(a,kind,p.text);if(kind==='update')a.upd=Date.now();S.pend=S.pend.filter(q=>q.id!==id);save();toast(kind==='update'?'Update approved – existing calendar event changed':'Approved – event and notification created');R()}
+function reject(id){S.pend=S.pend.filter(p=>p.id!==id);save();R()}
+const mine=aud=>{if(aud==='ALL')return true;const s=STU[S.stu],[d,y]=aud.split('-');return d===s.d&&(y==='ANY'||+y===s.y)};
+function markAll(){S.not.filter(n=>mine(n.aud)).forEach(n=>n.read[S.stu]=1);save();R()}
+function rd(id){S.not.find(n=>n.id===id).read[S.stu]=1;save();R()}
+function rmAsk(id){S.del=id;R()}
+function rmDo(id){S.ev=S.ev.filter(e=>e.id!==id);S.del=null;save();toast('Event removed from calendar (announcement kept)');R()}
+function mv(d){let m=S.cur.m+d,y=S.cur.y;if(m<0){m=11;y--}if(m>11){m=0;y++}S.cur={y,m};R()}
+const T=n=>{S.tab=n;R()};
+function hl(text,ev){let h=esc(text);ev.forEach(s=>{const e=esc(s);if(e)h=h.split(e).join('<mark>'+e+'</mark>')});return h}
+
+const PN={wa:'WhatsApp',tm:'Microsoft Teams',gm:'Gmail',cl:'Google Classroom'};
+const DEMO=[['DBMS review – original','DBMS Project Review for all second-year CSE students on 18 December, 2:00 PM to 3:00 PM in Room 204. Please attend.'],['DBMS review – update','Update: DBMS Project Review has been rescheduled to 22 December, 10:00 AM to 11:00 AM in Seminar Hall for second-year CSE students.'],['Assignment – original','Reminder: DBMS assignment submission deadline is 18 December, 11:59 PM for all second-year CSE students.'],['Assignment – extension','DBMS assignment submission deadline has been extended to 22 December, 11:59 PM.']];
+function vInbox(){const chs=CH[S.plat];if(!chs.some(c=>c.id===S.ch))S.ch=chs[0].id;
+ const mm=(S.msgs[S.ch]||[]).map(m=>S.plat==='gm'?`<div class="card" style="margin:0"><b>${esc(m.f)}</b><div class="meta">To: students</div>${esc(m.t)}</div>`:S.plat==='cl'?`<div class="card" style="margin:0"><b>${esc(m.f)}</b> <span class="meta">posted in the class stream</span><div>${esc(m.t)}</div></div>`:`<div class="m ${m.me?'me':''}"><i>${esc(m.f)}</i>${esc(m.t)}</div>`).join('');
+ return `<div class="row"><div class="side"><div style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:4px">${Object.entries(PN).map(([k,v])=>`<button class="btn ${S.plat===k?'pri':''}" onclick="S.plat='${k}';R()">${v}</button>`).join('')}</div>${chs.map(c=>`<button class="btn ch ${c.id===S.ch?'on':''}" onclick="S.ch='${c.id}';R()">${esc(c.name)}</button>`).join('')}</div>
+ <div class="grow"><div class="chat ${S.plat==='tm'?'tmv':''}"><div class="msgs">${mm}</div><div class="chips">${DEMO.map((d,i)=>`<button class="btn chip" onclick="fill(DEMO[${i}][1])">${d[0]}</button>`).join('')}</div>
+ <div class="comp"><input id="cin" aria-label="Message" placeholder="Type as faculty…" onkeydown="if(event.key==='Enter')send()"><button class="btn pri" onclick="send()">Send</button></div></div>
+ <p class="meta">Pick a demo message, send it, then open Pending Approvals. Try an original on one platform and its update on another.</p></div></div>`}
+function vPdf(){const p=S.pdf;return `<div class="card"><h3>Upload a PDF notice</h3><div class="meta">Text is read page by page with pdf.js and goes through the same approval flow. Dates are never taken from the file name.</div><p><input type="file" accept="application/pdf" aria-label="PDF file" onchange="pdfPick(this)"></p><div class="meta">Scanned PDFs and images need OCR, which this demo doesn’t include. They are reported as unreadable, never guessed.</div></div>`+(p?`<div class="card"><b>${esc(p.name)}</b><div class="diff">${esc(p.st)}</div>${p.pages.map(g=>`<details><summary>Page ${g.n}: ${g.t.length?g.t.length+' characters of selectable text':'no selectable text'}</summary><div class="src">${esc(g.t)||'—'}</div></details>`).join('')}</div>`:'')}
+async function pdfPick(inp){const f=inp.files[0];if(!f)return;S.pdf={name:f.name,pages:[],st:'Reading…'};R();
+ try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ const d=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let found=0,pages=[];
+ for(let i=1;i<=d.numPages;i++){const tc=await(await d.getPage(i)).getTextContent();const t=tc.items.map(x=>x.str).join(' ').replace(/\s+/g,' ').trim();pages.push({n:i,t});if(t.length>20){const b=S.pend.length;ingest(t,'PDF · p.'+i,null);if(S.pend.length>b)found++}}
+ const txt=pages.filter(p=>p.t.length>20).length;
+ S.pdf={name:f.name,pages,st:!txt?'No selectable text found, so this looks like a scanned PDF. OCR is not available in this demo and nothing was extracted.':found?found+' possible announcement(s) sent to Pending Approvals.':'Read text from '+txt+' page(s) but found no announcement details.'}
+ }catch(e){S.pdf={name:f.name,pages:[],st:'Could not read this PDF: '+e.message}}
+ inp.value='';R()}
+function vInboxOld(){
+ const chs=CH[S.plat];if(!chs.some(c=>c.id===S.ch))S.ch=chs[0].id;
+ const demo=S.plat==='wa'?'DBMS Project Review for all second-year CSE students on 18 December, 2:00 PM to 3:00 PM in Room 204. Please attend.':'Update: DBMS Project Review has been rescheduled to 22 December, 10:00 AM to 11:00 AM in Seminar Hall for second-year CSE students.';
+ return `<div class="row"><div class="side"><div style="margin-bottom:8px"><button class="btn ${S.plat==='wa'?'pri':''}" onclick="S.plat='wa';R()">WhatsApp</button> <button class="btn ${S.plat==='tm'?'pri':''}" onclick="S.plat='tm';R()">Teams</button></div>
+ ${chs.map(c=>`<button class="btn ch ${c.id===S.ch?'on':''}" onclick="S.ch='${c.id}';R()">${esc(c.name)}</button>`).join('')}</div>
+ <div class="grow"><div class="chat ${S.plat==='tm'?'tmv':''}"><div class="msgs">${(S.msgs[S.ch]||[]).map(m=>`<div class="m ${m.me?'me':''}"><i>${esc(m.f)}</i>${esc(m.t)}</div>`).join('')}</div>
+ <div class="chips"><button class="btn chip" onclick="fill(${esc(JSON.stringify(demo)).replace(/'/g,'&#39;')})">Insert demo ${S.plat==='wa'?'announcement':'update'}</button></div>
+ <div class="comp"><input id="cin" aria-label="Message" placeholder="Type as faculty…" onkeydown="if(event.key==='Enter')send()"><button class="btn pri" onclick="send()">Send</button></div></div>
+ <p class="meta">The inbox stays clean: detected announcements go to Pending Approvals, never into the chat.</p></div></div>`}
+
+function vPend(){
+ if(!S.pend.length)return'<div class="empty">Nothing waiting for review. Send an announcement from the Inbox.</div>';
+ return S.pend.map(p=>{const x=p.x,a=p.link&&S.appr.find(a=>a.id===p.link),d=a?diffs(a,x):[];
+ const inp=(f,t)=>`<div><label>${lab[f]}</label><input type="${t}" value="${esc(x[f])}" placeholder="unknown" onchange="setf('${p.id}','${f}',this.value)"></div>`;
+ return `<div class="card"><h3>${esc(x.title)}</h3><div class="meta"><span class="tag">${p.src}</span> ${a?'<span class="tag w">Update to '+a.id+'</span>':'<span class="tag">New</span>'} · AI confidence ${x.conf}% · Priority ${x.kind==='Deadline'||a?'High':'Normal'}</div>
+ ${p.flag?`<div class="diff">${esc(p.flag)}</div>`:''}
+ <div class="src"><b>Original message – matched text highlighted</b><br>${hl(p.text,x.ev)}</div>
+ ${d.length?`<div class="diff"><b>Detected change: ${esc(note(d))}</b><br>${d.map(c=>`${lab[c.f]}: <s>${esc(show(c.f,c.from))}</s> → <b>${esc(show(c.f,c.to))}</b>`).join('<br>')}</div>`:''}
+ <div class="grid">${inp('title','text').replace(/'date'|'title'/,"'title'")}${inp('date','date')}${inp('start','time')}${inp('end','time')}${inp('venue','text')}
+ </div><div style="margin:6px 0"><div class="meta">Target audience${x.audFrom==='group'?' (taken from the group)':x.audFrom==='default'&&x.aud==='ALL'?' (none mentioned, so set to all students)':''}${x.aud==='UNKNOWN'?' – not found in the message':''}</div>${Object.entries(AUD).filter(([k])=>k!=='UNKNOWN').map(([k,v])=>`<button class="btn chip ${k===x.aud?'pri':''}" onclick="setf('${p.id}','aud','${k}')">${v}</button>`).join(' ')}</div>
+ <div class="meta">Required action: ${esc(x.action||'unknown')}${x.aud==='UNKNOWN'?' · <b style="color:var(--bad)">Tap an audience above to confirm</b>':''}</div>
+ <div style="margin-top:10px;display:flex;gap:8px"><button class="btn pri" ${x.aud==='UNKNOWN'?'disabled':''} onclick="approve('${p.id}')">Approve${a?' update':''}</button><button class="btn bad" onclick="reject('${p.id}')">Reject</button></div></div>`}).join('')}
+
+function vCal(){
+ const {y,m}=S.cur,first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),today=new Date().toISOString().slice(0,10);
+ let h=`<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><button class="btn" onclick="mv(-1)" aria-label="Previous month">‹</button><b style="min-width:150px;text-align:center">${new Date(y,m,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</b><button class="btn" onclick="mv(1)" aria-label="Next month">›</button><button class="btn" onclick="const n=new Date();S.cur={y:n.getFullYear(),m:n.getMonth()};S.sel=n.toISOString().slice(0,10);R()">Today</button></div><div class="cal">`;
+ 'SMTWTFS'.split('').forEach(c=>h+=`<div class="h">${c}</div>`);for(let i=0;i<first;i++)h+='<div></div>';
+ for(let d=1;d<=dim;d++){const k=iso(d,m,y),es=S.ev.filter(e=>e.date===k);
+  h+=`<button class="d ${k===S.sel?'sel':''} ${k===today?'td':''}" onclick="S.sel='${k}';S.del=null;R()">${d}${es.map(e=>`<span class="e">${esc(e.title)}</span>`).join('')}</button>`}
+ h+='</div>';const es=S.ev.filter(e=>e.date===S.sel).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+ h+=`<h3 style="font-family:Georgia,serif">${S.sel?fD(S.sel):'Select a day'}</h3>`;
+ if(S.sel&&!es.length)h+='<div class="empty">No events on this day.</div>';
+ h+=es.map(e=>`<div class="card"><b>${esc(e.title)}</b> ${e.desc.includes('CANCELLED')?'<span class="tag w">Cancelled</span>':''}<div class="meta">${fT(e.start)}${e.end?'–'+fT(e.end):''} · ${esc(e.venue||'venue unknown')} · via ${e.src} · ${AUD[e.aud]}${e.start?'':' (all-day, time not announced)'}</div><div>${esc(e.desc)}</div>
+ <div style="margin-top:8px">${S.del===e.id?`<button class="btn bad" onclick="rmDo('${e.id}')">Confirm remove</button> <button class="btn" onclick="S.del=null;R()">Keep</button>`:`<button class="btn bad" onclick="rmAsk('${e.id}')">Remove</button>`}</div></div>`).join('');
+ return h}
+
+function vNot(){
+ const l=S.not.filter(n=>mine(n.aud)).sort((a,b)=>(b.pri==='High')-(a.pri==='High')||b.ts-a.ts);
+ return `<div style="margin-bottom:10px"><button class="btn" onclick="markAll()">Mark all as read</button> <span class="meta">Showing alerts for ${STU[S.stu].n} only.</span></div>`+
+ (l.length?l.map(n=>`<div class="card ${n.read[S.stu]?'':'unread'}"><b>${n.kind==='update'?'Updated: ':''}${esc(n.title)}</b> <span class="tag ${n.pri==='High'?'w':''}">${n.pri}</span><div class="meta">${fD(n.date)}${n.start?' · '+fT(n.start):''} · ${n.src} · ${AUD[n.aud]}</div><div>${esc(n.msg)}</div><div class="meta">Action: ${esc(n.action||'unknown')} · <a href="#" onclick="openAnn('${n.annId}');return false">Open ${n.annId}</a></div>${n.read[S.stu]?'':`<button class="btn" style="margin-top:6px" onclick="rd('${n.id}')">Mark as read</button>`}</div>`).join(''):'<div class="empty">No notifications for this student yet. Approved announcements aimed at them appear here.</div>')}
+
+let busy=0;
+const TODAY=()=>new Date().toISOString().slice(0,10);
+const dl=d=>Math.round((new Date(d+'T00:00')-new Date(TODAY()+'T00:00'))/864e5);
+const PL=['Low','Medium','High','Critical'];
+const pri=t=>{if(!t.date)return'Low';const d=dl(t.date);let l=d<=1?2:d<=3?1:0;if(t.mand&&d<=7)l++;return PL[Math.min(l,3)]};
+const myT=()=>S.tasks.filter(t=>mine(t.aud)&&!t.cancelled);
+const isDone=t=>!!t.done[S.stu];
+const V=/\b(complete|submit|upload|register|pay|fill|bring|attend|collect|enroll|send|prepare)\b/i;
+function mkTasks(a,text){
+ const fr=text.replace(/^(update|reminder):\s*/i,'').split(/,\s*|\s+and\s+|;|\.\s+/).map(s=>s.trim().replace(/\.$/,'')).filter(s=>V.test(s));
+ const nm=((a.subject||'')+' '+(a.type||'')).trim()||a.title,seen={},out=[];
+ fr.forEach(s=>{let t=s.replace(/^.*?\b(must|should|need to|please|kindly)\s+/i,'').replace(/\s+by\s+.*$/i,'').replace(/\b(their|your)\s+/gi,'').trim();if(t.split(' ').length<2)t+=' – '+nm;t=t[0].toUpperCase()+t.slice(1);if(seen[t.toLowerCase()])return;seen[t.toLowerCase()]=1;out.push(t)});
+ if(!out.length&&(a.kind==='Deadline'||/register/i.test(text)))out.push((a.kind==='Deadline'?'Submit ':'Register: ')+nm);
+ return out.map(t=>({id:'T'+(S.n++),annId:a.id,title:t,desc:text.slice(0,220),subject:a.subject||'General',date:a.date,time:a.start,aud:a.aud,src:a.srcs[0],mand:/must|mandatory|compulsory|urgent/i.test(text),created:Date.now(),upd:Date.now(),cancelled:false,done:{}}))}
+function syncTasks(a,kind,text){const ex=S.tasks.filter(t=>t.annId===a.id);
+ if(ex.length)ex.forEach(t=>{t.date=a.date;t.time=a.start;t.aud=a.aud;t.cancelled=!!a.cancelled;t.upd=Date.now()});
+ else if(!a.cancelled)S.tasks.push(...mkTasks(a,text))}
+function CU(){const A=S.appr.filter(a=>mine(a.aud)&&!a.cancelled),rd=a=>S.reads[a.id+'|'+S.stu]||0,T=myT(),tk=a=>T.filter(t=>t.annId===a.id),P=T.filter(t=>!isDone(t));
+ return{A,rd,tk,T,P,un:A.filter(a=>!rd(a)&&(a.kind==='Deadline'||tk(a).length>0)),up:A.filter(a=>a.hist.length&&rd(a)<(a.upd||0)),pa:P.filter(t=>!t.date||dl(t.date)>=0),ap:P.filter(t=>t.date&&dl(t.date)>=0&&dl(t.date)<=3),ov:P.filter(t=>t.date&&dl(t.date)<0)}}
+const tog=id=>{const t=S.tasks.find(t=>t.id===id);t.done[S.stu]=t.done[S.stu]?0:1;save();R()};
+const goCal=d=>{const[y,m]=d.split('-');S.cur={y:+y,m:+m-1};S.sel=d;S.tab='cal';R()};
+const openAnn=id=>{S.reads[id+'|'+S.stu]=Date.now();S.open=id;S.tab='ann';R()};
+const markRead=id=>{S.reads[id+'|'+S.stu]=Date.now();save();R()};
+const dueS=t=>t.date?fD(t.date)+(t.time?', '+fT(t.time):''):'no deadline announced';
+const aref=id=>{const a=S.appr.find(x=>x.id===id);return a?`<a href="#" onclick="openAnn('${id}');return false">${esc(a.title)} (${a.srcs.join(' + ')})</a>`:id};
+const trow=t=>`<div class="card" style="padding:10px"><label><input type="checkbox" ${isDone(t)?'checked':''} onchange="tog('${t.id}')"> <b>${esc(t.title)}</b></label> <span class="tag ${/High|Critical/.test(pri(t))?'w':''}">${pri(t)}</span><div class="meta">${esc(t.subject)} · due ${dueS(t)} · ${t.src} · ${t.annId}</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn chip" onclick="openAnn('${t.annId}')">Open notice</button>${t.date?`<button class="btn chip" onclick="goCal('${t.date}')">Calendar</button>`:''}</div></div>`;
+const sec=(n,arr,f)=>arr.length?`<h3 style="font-family:Georgia,serif">${n} (${arr.length})</h3>`+arr.map(f).join(''):'';
+function vDl(){const f=S.f,T=myT();if(!T.length)return'<div class="empty">No tasks yet. Approve an announcement that contains an action or deadline (Faculty: Inbox, then Pending Approvals) and its tasks appear here.</div>';
+ const L=T.filter(t=>(!f.p||pri(t)===f.p)&&(!f.s||t.subject===f.s)&&(!f.src||t.src===f.src)&&(!f.st||(f.st==='done')===isDone(t)));
+ const c=CU(),days={};c.P.filter(t=>t.date&&dl(t.date)>=0&&dl(t.date)<=6).forEach(t=>(days[t.date]=days[t.date]||[]).push(t));
+ const tips=['You have '+c.P.length+' pending task'+(c.P.length===1?'':'s')+'.'];
+ const td=c.P.filter(t=>t.date&&dl(t.date)===0).length;if(td)tips.push(td+' due today.');if(c.ov.length)tips.push(c.ov.length+' overdue.');
+ Object.entries(days).filter(([k,v])=>v.length>1).forEach(([k,v])=>tips.push('Your workload is high on '+fD(k)+': '+v.length+' deadlines overlap.'));
+ const free=[];for(let i=0;i<7;i++){const d=new Date(Date.now()+i*864e5).toISOString().slice(0,10);if(!days[d])free.push(new Date(d+'T00:00').toLocaleDateString('en-GB',{weekday:'long'}))}
+ if(c.P.length&&free.length)tips.push('No deadlines on '+free.slice(0,2).join(' or ')+'.');
+ const sel=(k,lb,arr)=>`<select aria-label="${lb}" onchange="S.f.${k}=this.value;R()"><option value="">${lb}</option>${arr.map(v=>`<option value="${v[0]}" ${f[k]===v[0]?'selected':''}>${v[1]}</option>`).join('')}</select>`;
+ const u=k=>[...new Set(T.map(t=>t[k]))].map(v=>[v,v]);
+ const op=L.filter(t=>!isDone(t));
+ return `<div class="card"><h3>Weekly workload</h3><div class="meta">${c.P.length} pending · ${c.P.filter(t=>t.date&&dl(t.date)>=0&&dl(t.date)<=6).length} due this week · ${c.ov.length} overdue · ${T.length-c.P.length} completed · ${Object.values(days).filter(v=>v.length>1).length} overlapping day(s)</div><ul style="margin:8px 0 0">${tips.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${sel('p','Priority',PL.map(p=>[p,p]))}${sel('s','Subject',u('subject'))}${sel('src','Source',u('src'))}${sel('st','Status',[['open','Pending'],['done','Completed']])}<button class="btn chip" onclick="S.f={};R()">Clear filters</button></div>`+(L.length?sec('Overdue',op.filter(t=>t.date&&dl(t.date)<0),trow)+sec('Due today',op.filter(t=>t.date&&dl(t.date)===0),trow)+sec('Upcoming',op.filter(t=>!t.date||dl(t.date)>0).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')),trow)+sec('Completed',L.filter(isDone),trow):'<div class="empty">No tasks match these filters.</div>')}
+function vAnn(){const c=CU(),all=S.appr.filter(a=>mine(a.aud));
+ const d=all.find(a=>a.id===S.open);let h='';
+ if(d){const t=S.tasks.filter(x=>x.annId===d.id&&!x.cancelled),df=d.hist.length?diffs(d.hist[d.hist.length-1].snap,d):[];
+ h=`<div class="card"><h3>${esc(d.title)}</h3><div class="meta">${d.srcs.map(s=>'<span class="tag">'+s+'</span>').join(' ')} ${d.cancelled?'<span class="tag w">Cancelled</span>':''} ${d.id}</div><p>${fD(d.date)}${d.start?', '+fT(d.start):''}${d.end?' to '+fT(d.end):''}<br>Venue: ${esc(d.venue||'unknown')}<br>Audience: ${AUD[d.aud]}<br>Action: ${esc(d.action||'none stated')}</p><div class="src">${esc(d.text)}</div>${df.length?`<div class="diff"><b>What changed</b><br>${df.map(k=>`${lab[k.f]}: <s>${esc(show(k.f,k.from))}</s> → <b>${esc(show(k.f,k.to))}</b>`).join('<br>')}</div>`:''}${t.length?'<b>Checklist</b>'+t.map(x=>`<div><label><input type="checkbox" ${isDone(x)?'checked':''} onchange="tog('${x.id}')"> ${esc(x.title)}</label></div>`).join('')+(t.every(isDone)?'<div class="tag">All tasks completed</div>':''):'<div class="meta">No action required for this notice.</div>'}<div style="margin-top:8px">${d.date?`<button class="btn" onclick="goCal('${d.date}')">View in calendar</button>`:''}</div></div>`}
+ return `<div class="row"><div class="side">${all.length?all.map(a=>`<button class="btn ch ${a.id===S.open?'on':''}" onclick="openAnn('${a.id}')">${c.rd(a)?'':'● '}${esc(a.title)}</button>`).join(''):'<div class="empty">No approved announcements for this student yet.</div>'}</div><div class="grow">${h||'<div class="empty">Select an announcement. Opening it marks it as read for this student only.</div>'}</div></div>`}
+function vMiss(){const c=CU();
+ const ai=(a,why)=>`<div class="card" style="padding:10px"><b>${esc(a.title)}</b> <span class="meta">${why} · ${a.srcs.join(' + ')}</span><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn chip" onclick="openAnn('${a.id}')">${why==='updated'?'Open and see what changed':'Open'}</button><button class="btn chip" onclick="markRead('${a.id}')">Mark as read</button></div></div>`;
+ const pa=c.pa.filter(t=>!c.ap.includes(t)),n=[];
+ if(c.un.length)n.push(c.un.length+' unread important announcement(s)');if(c.up.length)n.push(c.up.length+' updated notice(s)');if(c.ap.length)n.push(c.ap.length+' deadline(s) within 3 days');if(c.ov.length)n.push(c.ov.length+' overdue task(s)');if(pa.length)n.push(pa.length+' other incomplete task(s)');
+ return `<div class="card"><h3>Here’s what you may have missed</h3>${n.length?'<ul style="margin:0">'+n.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<div class="meta">You’re all caught up. Read, completed and cancelled items are not shown.</div>'}</div>`+sec('Important unread notices',c.un,a=>ai(a,'unread'))+sec('Recently updated notices',c.up,a=>ai(a,'updated'))+sec('Approaching deadlines',c.ap,trow)+sec('Overdue actions',c.ov,trow)+sec('Pending actions',pa,trow)}
+function vDash(){const c=CU(),td=c.P.filter(t=>t.date&&dl(t.date)<=0),up=c.P.filter(t=>!td.includes(t)).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')).slice(0,3),wk=c.P.filter(t=>t.date&&dl(t.date)>=0&&dl(t.date)<=6);
+ const li=(arr,f,e)=>arr.length?arr.map(f).join(''):`<div class="meta">${e}</div>`;
+ const tl=t=>`<div><label><input type="checkbox" onchange="tog('${t.id}')"> ${esc(t.title)}</label> <span class="meta">${dueS(t)}</span></div>`;
+ const al=a=>`<div><a href="#" onclick="openAnn('${a.id}');return false">${esc(a.title)}</a></div>`;
+ return `<div class="meta" style="margin-bottom:8px">Showing ${STU[S.stu].n}’s view. Faculty approve notices first; then tasks, deadlines and alerts appear here.</div><div class="row"><div class="card grow"><h3>Today and overdue</h3>${li(td,tl,'Nothing due today.')}</div><div class="card grow"><h3>Upcoming deadlines</h3>${li(up,tl,'No upcoming deadlines.')}</div></div><div class="row"><div class="card grow"><h3>Unread important notices</h3>${li(c.un,al,'All caught up.')}</div><div class="card grow"><h3>Recently updated</h3>${li(c.up,al,'No recent changes.')}</div></div><div class="card"><h3>Weekly workload</h3><div class="meta">${c.P.length} pending · ${wk.length} due this week · ${c.ov.length} overdue · ${c.T.length-c.P.length} completed</div></div><div class="card"><h3>Ask Notice Radar</h3><input id="dq" aria-label="Question" placeholder="What do I need to complete today?" style="width:70%"> <button class="btn pri" onclick="S.tab='ask';ask(document.getElementById('dq').value||'What do I need to complete today?')">Ask</button></div>`}
+const SUG=['What do I need to complete today?','When is my next assignment deadline?','Are there any upcoming examinations?','Has any announcement changed recently?','What events are scheduled this week?','Which important announcements have I missed?','What is happening in my department tomorrow?'];
+function ask(q){q=q.trim();if(!q)return;const h=S.chat[S.stu]=S.chat[S.stu]||[];h.push({r:'u',t:q});busy=1;R();setTimeout(()=>{h.push({r:'b',...ans(q)});busy=0;save();R()},450)}
+function ans(q){const l=q.toLowerCase(),c=CU(),A=c.A,out=(t,s)=>({t,src:s||[]}),tl=t=>'• '+t.title+' – due '+dueS(t);
+ if(/missed/.test(l)){const n=[];if(c.un.length)n.push(c.un.length+' unread important announcement(s)');if(c.up.length)n.push(c.up.length+' updated notice(s)');if(c.ap.length)n.push(c.ap.length+' deadline(s) within 3 days');if(c.ov.length)n.push(c.ov.length+' overdue task(s)');return n.length?out('You may have missed:\n• '+n.join('\n• '),[...c.un,...c.up].map(a=>a.id).concat([...c.ap,...c.ov].map(t=>t.annId))):out('Nothing missed. You have read every approved announcement for you and no task is overdue.')}
+ if(/today/.test(l)){const t=c.P.filter(x=>x.date&&dl(x.date)<=0);return t.length?out('Due today or overdue:\n'+t.map(tl).join('\n'),t.map(x=>x.annId)):out('Nothing is due today according to approved announcements.')}
+ if(/chang|updat|reschedul|extend|postpon/.test(l)){const u=A.filter(a=>a.hist.length);return u.length?out(u.map(a=>a.title+': '+diffs(a.hist[a.hist.length-1].snap,a).map(k=>lab[k.f]+' changed from '+show(k.f,k.from)+' to '+show(k.f,k.to)).join('; ')).join('\n'),u.map(a=>a.id)):out('No approved announcement for you has changed yet.')}
+ if(/exam/.test(l)){const e=A.filter(a=>/exam/i.test(a.title+a.text));return e.length?out(e.map(a=>a.title+': '+fD(a.date)+(a.start?', '+fT(a.start):'')).join('\n'),e.map(a=>a.id)):out('No approved announcement about examinations is available for you.')}
+ const sj=SUBJ.find(s=>l.includes(s.toLowerCase()));
+ if(sj){const r=A.filter(a=>a.subject===sj);if(!r.length)return out('There is no approved announcement about '+sj+' for your department and year.');return out(r.map(a=>{const t=c.T.filter(x=>x.annId===a.id);return a.title+' ('+a.srcs.join(' + ')+')\nWhen: '+fD(a.date)+(a.start?', '+fT(a.start):'')+'\nWhere: '+(a.venue||'not stated')+'\nFor: '+AUD[a.aud]+'\n'+(t.length?'To do:\n'+t.map(x=>'  – '+x.title+(isDone(x)?' (done)':'')).join('\n'):'No action required.')}).join('\n\n'),r.map(a=>a.id))}
+ if(/deadline|assignment|due|submit/.test(l)){const t=c.P.filter(x=>x.date&&dl(x.date)>=0).sort((a,b)=>a.date.localeCompare(b.date));return t.length?out('Your next deadline:\n'+tl(t[0])+(t[1]?'\nThen:\n'+tl(t[1]):''),t.slice(0,2).map(x=>x.annId)):out('You have no pending deadlines in approved announcements.')}
+ if(/tomorrow|week|event|happening|schedul/.test(l)){const lm=/tomorrow/.test(l)?[1,1]:[0,6],e=S.ev.filter(x=>mine(x.aud)&&dl(x.date)>=lm[0]&&dl(x.date)<=lm[1]).sort((a,b)=>a.date.localeCompare(b.date));return e.length?out(e.map(x=>'• '+x.title+' – '+fD(x.date)+', '+fT(x.start)+(x.venue?', '+x.venue:'')).join('\n'),e.map(x=>x.annId)):out('No scheduled events for you in that period.')}
+ const w=l.split(/\W+/).filter(x=>x.length>3),r=A.map(a=>[a,w.filter(x=>(a.title+' '+a.text).toLowerCase().includes(x)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,2);
+ return r.length?out(r.map(([a])=>a.title+': '+fD(a.date)+(a.start?', '+fT(a.start):'')+'. '+(a.action||'')).join('\n'),r.map(x=>x[0].id)):out('I couldn’t find that in the approved announcements available to you.')}
+function vAsk(){const h=S.chat[S.stu]||[];
+ return `<div class="meta" style="margin-bottom:8px">Prototype assistant: deterministic search over approved announcements for ${STU[S.stu].n}. No LLM is connected, and pending items are never used.</div><div class="chat"><div class="msgs">${h.length?h.map(m=>m.r==='u'?`<div class="m me">${esc(m.t)}</div>`:`<div class="m">${esc(m.t).replace(/\n/g,'<br>')}${m.src&&m.src.length?'<div class="meta" style="margin-top:6px">Sources: '+[...new Set(m.src)].map(aref).join(' · ')+'</div>':''}</div>`).join(''):'<div class="empty">Ask about deadlines, tasks, changes or events.</div>'}${busy?'<div class="m meta">Searching announcements…</div>':''}</div><div class="chips">${SUG.map(s=>`<button class="btn chip" onclick="ask(this.textContent)">${s}</button>`).join('')}</div><div class="comp"><input id="aq" aria-label="Ask a question" placeholder="Ask about your deadlines, tasks or notices…" onkeydown="if(event.key==='Enter')ask(this.value)"><button class="btn pri" onclick="ask(document.getElementById('aq').value)">Send</button><button class="btn" onclick="S.chat[S.stu]=[];R()">Clear</button></div></div>`}
+function R(){S.tasks=S.tasks||[];S.reads=S.reads||{};S.chat=S.chat||{};S.f=S.f||{};
+ const un=S.not.filter(n=>mine(n.aud)&&!n.read[S.stu]).length;
+ document.getElementById('stu').value=S.stu;
+ const NI={"dash": "<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>", "ann": "<path d=\"m3 11 18-5v12L3 14v-3z\"/><path d=\"M11.6 16.8a3 3 0 1 1-5.8-1.6\"/>", "ask": "<path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/><path d=\"M20 3v4\"/><path d=\"M22 5h-4\"/>", "dl": "<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l2 2\"/><path d=\"M5 3 2 6\"/><path d=\"m22 6-3-3\"/><path d=\"M6.38 18.7 4 21\"/><path d=\"M17.64 18.67 20 21\"/>", "miss": "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/>", "cal": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M16 2v4\"/><path d=\"M8 2v4\"/><path d=\"M3 10h18\"/>", "not": "<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/>", "inbox": "<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>", "pdf": "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>", "pend": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"m9 14 2 2 4-4\"/>"},SVG=(p,n)=>'<svg class="ic" width="'+(n||16)+'" height="'+(n||16)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+ const NAV=[['dash','Dashboard'],['ann','Announcements'],['ask','Ask Notice Radar'],['dl','My Deadlines'],['miss','You Might Have Missed',(()=>{const c=CU();return c.un.length+c.up.length+c.ov.length})()],['cal','Calendar'],['not','Notifications',un],['inbox','Faculty: Inbox'],['pdf','Faculty: PDF upload'],['pend','Faculty: Pending Approvals',S.pend.length]],nb=([k,n,c])=>`<button class="ni" ${S.tab===k?'aria-current="page"':''} onclick="T('${k}')">${SVG(NI[k])}<span>${n}</span>${c?`<span class="cnt">${c}</span>`:''}</button>`,cur=NAV.find(x=>x[0]===S.tab)||NAV[0],fac=NAV.indexOf(cur)>6;
+ document.getElementById('nav').innerHTML='<div class="nav-l">For students</div>'+NAV.slice(0,7).map(nb).join('')+'<div class="nav-l">For faculty</div>'+NAV.slice(7).map(nb).join('');
+ document.getElementById('crumb').innerHTML=(fac?'For faculty':'For students')+SVG('<path d="m9 18 6-6-6-6"/>',14)+'<b>'+cur[1]+'</b>';
+ document.getElementById('stuav').textContent=STU[S.stu].n[0];document.body.classList.remove('navopen');
+ document.getElementById('app').innerHTML='<h1 class="pt">'+cur[1]+'</h1>'+{inbox:vInbox,pdf:vPdf,pend:vPend,cal:vCal,not:vNot,dash:vDash,ann:vAnn,ask:vAsk,dl:vDl,miss:vMiss}[S.tab]();
+ save()}
+R();
+</script>
+</body>
+</html>
