@@ -43,3 +43,15 @@ Video: ADD LINK HERE
 
 ## Team
 Team HACKSPHERE (4 members)
+---
+
+## 📄 Project Documentation
+
+For detailed information about our project, its features,
+workflow, and proposed AWS architecture:
+
+[View Notice Radar Documentation (PDF)](NOTICE%20RADAR.pdf)
+
+## 🚀 Project Repository
+
+[GitHub Repository](https://github.com/mitraaadrita2007-jpg/Notice-Rader)
